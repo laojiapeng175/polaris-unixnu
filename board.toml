@@ -94,12 +94,15 @@ archives = [
   "component:ArmDTPlatform",
   "component:ArmCpu",
   "component:SoftwareAES",
+  "component:AppleKeyStoreState",
+  "component:RamBlock",
   "build-software-aes-bindings.py",
   "build-libpthread-kernel.py",
-  "build-link-stubs.py",
-  "build-platform-power.py",
-  # TODO(M1): build-polaris-ufs.py (SDM845 UFSHC root), build-polaris-storage-bindings.py,
-  # build-verified-root-key.py, build-gop-legacy-display.py (GOP 1080x2160 path), RamBlock bindings.
+  # TODO(M1): port 7HE device scripts that have no polaris equivalent yet:
+  #   build-link-stubs.py (kits/pipa/LinkStubs.c no-op probe hooks),
+  #   build-platform-power.py (ShengPlatformPower),
+  #   build-polaris-ufs.py (SDM845 UFSHC root), build-polaris-storage-bindings.py,
+  #   build-verified-root-key.py, build-gop-legacy-display.py (GOP 1080x2160 path).
 ]
 
 [firmware]
