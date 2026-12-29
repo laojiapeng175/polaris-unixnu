@@ -1,0 +1,2 @@
+# Device XNU patches applied after arch, soc, and os patch series (empty for the arm64 17.7.11 baseline).
+# TODO(M1+): add polaris device patches here when board bring-up needs them.

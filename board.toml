@@ -1,10 +1,14 @@
-# Board description of Xiaomi MIX 2S (polaris, SDM845, Adreno 630), Format 2.
-# PLACEHOLDER for the CI skeleton: structure mirrors repos/pipa-macos27-7he/board.toml.
-# Status: will NOT build as-is. SDM845 driver archives, DTS, ADT and submodules
-# still have to be wired (see README.md "还差什么才能真的跑").
+# Board description of the Xiaomi Mi MIX 2S (polaris, SDM845), UniXNU Format 2, read by the
+# unixnu build driver. Adapted from repos/pipa-macos27-7he/board.toml (default ipados-17.7.11
+# arm64 profile) for the R19 route: bring up root / display / touch on the arm64 iPadOS 17.7.11
+# baseline first; arm64e + SW-PAC + macOS 27 come in a later stage.
 #
-# OS profile for this round (R19 route C, first milestone):
-#   --os 17 : ipados-17.7.11-21H461 (arm64, xnu-10063.141.1, no SW-PAC)
+# Hardware constants are machine-verified; sources:
+#   - 实机核对-20261229.md §1/§2 (CPU order, bootdevice, slot), §3 (DRAM zones), §4 (partitions)
+#   - S3-硬件事实/report.md §3 (GIC/timer), §5 (UFS/SMEM), §6 (display), §7 (touch),
+#     §8 (GPU), §9 (WiFi/BT), §11 (apps SMMU)
+# Status: host-side profile only. No SDM845 board driver, no Mach-O kernel, no UEFI FD on disk yet;
+# this file is the device descriptor that the later build chain consumes.
 
 schema_version = 2
 
@@ -13,22 +17,23 @@ name = "polaris"
 soc = "SDM845"
 soc_source = "sdm845"
 os_profile = "ipados-17.7.11-21H461"
-description = "Xiaomi MIX 2S (polaris, SDM845, Adreno 630, 6 GB + 128 GB)"
+description = "Xiaomi Mi MIX 2S (polaris, SDM845)"
 kit = "polaris"
 
 [package]
 unixnu = "../unixnu-deps/UniXNU"
 
+# OS profile -> defconfig. The 17.7.11 profile is arm64, 4 KiB, no SW-PAC (core-upstream
+# profiles/os/ipados-17.7.11-21H461/profile.toml; profiles/arch/arm64).
 [package.defconfig]
-"ipados-17.7.11-21H461" = "polaris_ipados17_defconfig"
+"ipados-17.7.11-21H461" = "polaris_defconfig"
 
 [device_tree]
 source = "device:dts/polaris.dts"
 include_dirs = ["soc:dts"]
 
-# Components shared with the upstream arm64 baseline; SDM845-specific drivers
-# (UFS, GOP display, touch, Wi-Fi, BT, audio) are added here once their archives
-# exist. TODO(M1): UFS root; TODO(M3): GopFramebuffer + ShengHidInput.
+# Staged arm64 baseline components. SM8250-only drivers from pipa (PipaUfs, Adreno650, Ath11k,
+# PipaTouch, battery/bt/audio) are not carried over; their SDM845 equivalents are a later milestone.
 [components]
 include = [
   "ArmDTPlatform",
@@ -37,10 +42,43 @@ include = [
   "XnuPrelink",
   "DarwinBoot",
   "RamBlock",
+  "GopFramebuffer",
+  "AppleKeyStoreState",
 ]
 
+# Device descriptor: boot device and partition map (实机核对 §1, §4). A-only layout:
+# ro.boot.slot_suffix is empty; main partitions have no _a/_b suffix (bootloader partitions
+# bootloader-side carry a/b, listed in the report only).
+[device]
+bootdevice = "1d84000.ufshc"
+slot_suffix = ""
+
+[device.partitions]
+userdata = "sda21"
+recovery = "sda19"
+cache = "sda20"
+boot = "sde45"
+dtbo = "sde37"
+modem = "sde46"
+system = "sde48"
+vendor = "sde47"
+vbmeta = "sde8"
+
+# Android userdata volume (sda21, UFS). LBA range was NOT read this round: no root, no fastboot
+# getvar; do not fill in a guessed first/last LBA. 4096 B per LBA. Windows match the 17.7.11
+# OS profile (OS, SystemOS).
+[userdata]
+device = "sda21"
+lba_bytes = 4096
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS", optional = true },
+]
+# TODO(M1): first_lba / last_lba from a later read-only GPT enumeration (/proc/scsi/scsi, fstab,
+# or fastboot getvar) before any persistent-root image is assembled.
+
 [kernel]
-defconfig = "polaris_ipados17_defconfig"
+defconfig = "polaris_defconfig"
 config_fragments = ["arch:configs/common.config", "soc:configs/sdm845.config"]
 patch_series = [
   "arch:patches/xnu/series",
@@ -48,6 +86,114 @@ patch_series = [
   "os:patches/xnu/series",
   "device:patches/xnu/series",
 ]
-# Archive builders come from the arch/arm64 profile by default. SDM845 driver
-# archives (UFS / display / touch / Wi-Fi ...) are appended here once written.
-# TODO(M1): build-polaris-ufs.py; TODO(M3): build-gop-legacy-display.py.
+# Ordered archive builders for the arm64 17.7.11 kernel step. Entries that depend on an SDM845
+# board driver archive are listed as TODO below; the ones listed now are SoC-generic builders.
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "component:ArmDTPlatform",
+  "component:ArmCpu",
+  "component:SoftwareAES",
+  "build-software-aes-bindings.py",
+  "build-libpthread-kernel.py",
+  "build-link-stubs.py",
+  "build-platform-power.py",
+  # TODO(M1): build-polaris-ufs.py (SDM845 UFSHC root), build-polaris-storage-bindings.py,
+  # build-verified-root-key.py, build-gop-legacy-display.py (GOP 1080x2160 path), RamBlock bindings.
+]
+
+[firmware]
+# UEFI firmware: two candidate routes (S3 §12, R19):
+#   Route A: reuse luuu/edk2-msm polaris-build platform (already machine-validated on this chain)
+#   Route B:  build a Mu polarisPkg from uefi-uke/Platforms/Xiaomi/polarisPkg (FD base 0x9FC00000,
+#             size 0x300000, same as pipa).
+# Neither FD / DTB is packaged here; [firmware] wiring lands after a route is chosen.
+config = "polaris"
+dsc = "Platforms/Xiaomi/polarisPkg/polaris.dsc"
+fd = "Build/polarisPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+preflight = ["scripts/check-polaris.py"]
+submodules = ["Binaries", "Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
+
+[firmware.defines]
+ENABLE_SECUREBOOT = "1"
+MEMORY_PROTECTION = "TRUE"
+SHIP_MODE = "FALSE"
+BUILDID_STRING = "polaris-ipados17"
+
+[payload]
+volume = "POLARISESP"
+size_mib = 96
+loader = "firmware"
+title = "polaris: iPadOS 17.7.11 arm64 baseline bring-up"
+# DRAM single-range span from base 0x80000000: top 0x1FD4A0000, span 0x17D4A0000 (实机核对 §3).
+# Low bank carries TZ/SMEM/FB/UEFI carve-outs; those are reserved-memory, not owned by XNU.
+dram_base = "0x80000000"
+dram_size = "0x17D4A0000"
+panic_screen = true
+kernel_args = [
+  "-v",
+  "serial=0",
+  "debug=0x14e",
+  "kt_fixed_zones=120",
+  "armcpu-diagnostics=1",
+  "sheng-pmgr=2",
+  "-no_slto_panic",
+  "ml-timeout-lock-panic-scale=40",
+  "sheng-data-persist=2",
+  "-no_corpses",
+  "sheng-disable-watchdogd=1",
+  "offline-mobile-graphics-load=1",
+  "offline-legacy-register=1",
+  "offline-legacy-phase=4",
+  "offline-legacy-gop=1",
+  "offline-legacy-unit-scale=2",
+  "offline-legacy-pm=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1",
+  "offline-key-events=1",
+  "sheng-aks=1",
+  "offline-hid-input=1",
+  "offline-hid-home=1",
+  "sheng-vsync=60",
+  "sheng-vsync-fixed=1",
+  "sheng-smp=1",
+  "armcpu-self-ipi=1",
+  "armcpu-spi-ipi=1",
+]
+# TODO(M1): bring-up probes once the SDM845 drivers exist: native-ufs-root, native-ufs-diagnostics,
+# sheng-touch-hid, touch/buttons/battery/wifi/gpu probe args. DarwinBoot command line limit stays 1000 B.
+
+[payload.adt]
+# ADT generator to be adapted from luuu20309-polaris-main/scripts/make-polaris-adt.py
+# (GIC 0x17A00000/0x17A60000, timer PPI 19, 19.2 MHz, cluster order corrected to A75 0-3).
+tool = "scripts/make-polaris-adt.py"
+# Conservative 1 GiB DarwinBoot working window (luuu platform-stage value). Re-tune after the
+# userland stage on free-page count / OOM; must stay 2 MiB-aligned and <= dram_size.
+owned_memory_size = "0x40000000"
+# All eight cores, boot CPU first: 0x000-0x300 A75 gold, 0x400-0x700 A55 silver (实机核对 §2).
+cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
+psci_method = "smc"
+packed_data_ramdisk = true
+ipad_identity = true
+unique_chip_id = "required"
+root_match_volume_uuid = "04769D26-2CA0-4825-B443-E2E5F88300F2"
+
+[adt.product.string]
+model = "xiaomi,polaris"
+
+# Target OS image: the unchanged iPad7,1 iPadOS 17.7.11 restore image the 17.7.11 profile targets
+# (core-upstream profiles/os/ipados-17.7.11-21H461/profile.toml).
+[ipsw]
+url = "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77166/DCA6CFE8-90E9-4B92-880D-3DE171798E40/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw"
+product = "iPad7,1"
+version = "17.7.11"
+build = "21H461"
+device_class = "j120ap"
+chip_id = 0x8011
+board_id = 12
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[ipsw.sha256]
+"044-76040-038.dmg" = "3f99b859c9728379110b66657c7b15285bcb1925ad8b5726542e2cdcf8b1028d"
+"044-76034-038.dmg" = "b4908cde41d23e6bc05e6af51a2c9eeb00cf0f863a6a18b1600c96a3fd70414f"

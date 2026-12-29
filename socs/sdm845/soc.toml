@@ -1,11 +1,15 @@
-# Qualcomm SDM845 (Snapdragon 845) SoC profile for UniXNU Format 2.
-# Structure mirrors repos/pipa-macos27-7he/socs/sm8250/soc.toml; values per
-# S3-硬件事实/report.md. Placeholder: not yet validated on the unixnu driver.
+# Qualcomm Snapdragon 845 (SDM845, "sdm845") SoC profile for UniXNU Format 2.
+# Structure copied from repos/pipa-macos27-7he/socs/sm8250/soc.toml.
+# Hardware values: ../实机核对-20261229.md §1/§2 (CPU 簇序更正) and ../S3-硬件事实/report.md §2/§3/§8.
+# Status: host-side profile; not yet built on the unixnu driver or observed on hardware.
 schema_version = 2
 
 [soc]
 name = "SDM845"
-description = "Qualcomm Snapdragon 845 (4x Cortex-A55 + 4x Cortex-A75, Adreno 630, 19.2 MHz counter)"
+# Real machine (实机核对-20261229.md §2): logical CPU 0-3 = Cortex-A75 gold (MIDR part 0x803),
+# 4-7 = Cortex-A55 silver (part 0x802). luuu old script had the two clusters swapped; this file follows
+# the machine-verified order. GPU Adreno 630; architectural counter 19.2 MHz.
+description = "Qualcomm Snapdragon 845 / SDM845 (4x Cortex-A75 gold + 4x Cortex-A55 silver, Adreno 630, 19.2 MHz counter)"
 
 [components]
 include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink"]

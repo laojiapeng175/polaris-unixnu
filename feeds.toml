@@ -1,0 +1,10 @@
+# External and local sources for Xiaomi Mi MIX 2S (polaris, SDM845).
+# Mirrors 7HE feeds.toml layout (repos/pipa-macos27-7he/feeds.toml): the local
+# SDM845 SoC profile lives in socs/sdm845/ until an upstream shared
+# UniXNU-sdm845-common repository is published.
+# Source: N05 adaptation; SoC constants see socs/sdm845/dts/sdm845.dtsi header.
+
+[[source]]
+name = "sdm845"
+kind = "soc"
+local = "socs/sdm845"

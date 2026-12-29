@@ -1,0 +1,2 @@
+# SDM845 SoC XNU patches, one per line in application order (empty for the arm64 17.7.11 baseline).
+# TODO(M1+): add SDM845 patches here when drivers need them.

@@ -1,12 +1,69 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// PLACEHOLDER. polaris (SDM845) device tree for UniXNU Format 2.
-// Real draft lives at 工作区/polaris-移植/M0-骨架/dts/polaris.dts; copy it in
-// during wiring (memory node still pending on-device verification, see S3 §4).
+// Xiaomi Mi MIX 2S (polaris, SDM845) UniXNU Format 2 hardware device tree.
+// Memory and board constants from 实机核对-20261229.md (§3 zoneinfo, §4 partitions) and
+// S3-硬件事实/report.md (§6 display, §7 touch, §9 BT). SoC nodes live in socs/sdm845/dts/sdm845.dtsi.
+//
+// DRAM schema (整机跨度口径, same single-range schema as the sm8250 pipa.dts):
+//   base 0x80000000; total span 0x17D4A0000; top 0x1FD4A0000 (实机核对 §3).
+//   DMA zone   [0x80000000, 0x100000000): spanned 2 GiB, present 445097 pages (TZ/SMEM/FB carve-outs)
+//   Normal zone [0x100000000, 0x1FD4A0000): spanned = present = 1037472 pages = 0xFD4A0000
+//   MemTotal 5767104 kB. The low-bank carve-outs are reserved-memory, not free RAM for XNU.
+// Reserved-memory carve-outs (SMEM 0x86000000+0x200000, TZApps 0x86D00000+0x3C00000, DXE heap,
+// DBI dump, GOP region, UEFI FV/FD/stack/heap — S3 §4.2) are honored by the UEFI memory map;
+// the DTS reserved-memory nodes still need to be backfilled in a later round.
+
 /dts-v1/;
 /include/ "sdm845.dtsi"
 
 / {
-	model = "Xiaomi MIX 2S";
+	model = "Xiaomi Mi MIX 2S";
 	compatible = "xiaomi,polaris", "qcom,sdm845";
-	/* TODO(M0→M1): bring in the M0 draft; memory node verified on-device. */
+
+	// Single DRAM range, base 0x80000000, size 0x17D4A0000 (top 0x1FD4A0000).
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x1 0x7d4a0000>;
+	};
+
+	// GOP framebuffer: 0x9D400000, 1080x2160, row stride 4320 B, 32 bpp, reserved 0x2400000 (36 MiB).
+	// S3 §6: MemoryMapLib.c Display Reserved row + real handoff log "video base=0x9d400000 1080x2160 32bpp".
+	framebuffer@9d400000 {
+		compatible = "efi-framebuffer";
+		reg = <0x0 0x9d400000 0x0 0x2400000>;
+		width = <1080>;
+		height = <2160>;
+		stride = <4320>;
+		bpp = <32>;
+	};
+
+	// Touch: Synaptics S3330 RMI4, I2C14 / QUPv3 SE14 (base 0xA98000), address 0x20, 400 kHz.
+	// Legacy bit-bang lines: GPIO33 SDA, GPIO34 SCL; reset GPIO99 active-low; VIO enable GPIO23;
+	// IRQ GPIO125 active-low. Firmware synaptics_jdi_3330_d5x.fw (S3 §7, 已核实).
+	touchscreen@20 {
+		compatible = "syna,rmi4-i2c";
+		reg = <0x20>;
+		i2c-bus = "se14";
+		i2c-base = <0xa98000>;
+		sda-gpio = <33>;
+		scl-gpio = <34>;
+		reset-gpio = <99>;
+		vio-gpio = <23>;
+		interrupt-gpio = <125>;
+		firmware = "synaptics_jdi_3330_d5x.fw";
+	};
+
+	// Bluetooth: WCN3990 on UART6, max-speed 3.2 Mbps, firmware crnv21.bin (S3 §9, 已核实).
+	bluetooth {
+		compatible = "qcom,wcn3990-bt";
+		uart = "uart6";
+		firmware = "crnv21.bin";
+	};
+
+	// Panel: JDI NT35596S (backup FT8716), reset GPIO6 active-low; backlight PMI8998 WLED,
+	// 4 strings (S3 §6, 已核实).
+	panel {
+		compatible = "jdi,fhd-nt35596s";
+		reset-gpio = <6>;
+		backlight = "pmi8998-wled";
+	};
 };

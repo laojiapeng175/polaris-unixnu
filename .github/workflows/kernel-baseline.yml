@@ -42,14 +42,14 @@ defaults:
 
 jobs:
   build:
-    name: Build ipados-17.7.11 (polaris_ipados17_defconfig)
+    name: Build ipados-17.7.11 (polaris_defconfig)
     runs-on: macos-26
     timeout-minutes: 360
     env:
       TARGET_ID: ipados-17.7.11
       OS_FLAG: "17"
       OS_PROFILE: ipados-17.7.11-21H461
-      DEFCONFIG: polaris_ipados17_defconfig
+      DEFCONFIG: polaris_defconfig
     steps:
       - name: Checkout polaris device repository
         uses: actions/checkout@v4
@@ -71,12 +71,22 @@ jobs:
           set -euo pipefail
           bash "$PWD/device/scripts/select-xcode.sh"
 
-      - name: Clone pinned upstream UniXNU (shallow)
+      - name: Clone pinned upstream UniXNU (shallow, with submodules)
         run: |
           set -euo pipefail
           mkdir -p unixnu-deps
-          git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git unixnu-deps/UniXNU
-          git -C unixnu-deps/UniXNU checkout -q "$UNIXNU_COMMIT"
+          git clone --depth 1 --recurse-submodules --shallow-submodules \
+            https://github.com/UniXNU/UniXNU.git unixnu-deps/UniXNU
+          if [ -n "${UNIXNU_COMMIT:-}" ]; then
+            if git -C unixnu-deps/UniXNU fetch --depth 1 origin "$UNIXNU_COMMIT" 2>/dev/null; then
+              git -C unixnu-deps/UniXNU checkout -q FETCH_HEAD
+            else
+              echo "::warning::pin $UNIXNU_COMMIT not fetchable; using default-branch HEAD"
+            fi
+          fi
+          git -C unixnu-deps/UniXNU submodule update --init --recursive --depth 1
+          git -C unixnu-deps/UniXNU log -1 --oneline
+          ls unixnu-deps/UniXNU/kits/XnuPrelink/patches 2>/dev/null | head || true
 
       - name: Configure defconfig, fetch sources, IPSW, and assemble tree
         id: prepare
