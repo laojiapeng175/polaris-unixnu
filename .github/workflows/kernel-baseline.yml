@@ -1,0 +1,174 @@
+name: polaris Kernel Baseline (iPadOS 17.7.11, arm64)
+
+# polaris = Xiaomi MIX 2S (SDM845 / Adreno 630). Kernel-only CI: builds the arm64
+# iPadOS 17.7.11 baseline (xnu-10063.141.1, no SW-PAC) first, per R19 route C.
+# Modeled on the proven 7HE workflow:
+#   repos/pipa-macos27-7he/.github/workflows/macos-build.yml
+# Stages intentionally NOT included here yet: UEFI FD / payload / boot.img / userdata.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      xcode:
+        description: "Xcode version on macos-26 (e.g. 26.6, or 'auto' to pick 26.6 / newest installed)"
+        required: false
+        default: "auto"
+        type: string
+      ipsw_url:
+        description: "Optional IPSW URL override (empty uses the UniXNU OS profile default)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: polaris-kernel-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+  # Pinned UniXNU upstream revision (same pin as 7HE ci.yml UNIXNU_COMMIT).
+  UNIXNU_COMMIT: d87c345bbbb7e47f686d7463ad8489bd9a0138e0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build ipados-17.7.11 (polaris_ipados17_defconfig)
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      TARGET_ID: ipados-17.7.11
+      OS_FLAG: "17"
+      OS_PROFILE: ipados-17.7.11-21H461
+      DEFCONFIG: polaris_ipados17_defconfig
+    steps:
+      - name: Checkout polaris device repository
+        uses: actions/checkout@v4
+        with:
+          path: device
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Select Xcode and install Homebrew build tools
+        id: toolchain
+        env:
+          REQUESTED_XCODE: ${{ inputs.xcode }}
+        run: |
+          set -euo pipefail
+          bash "$PWD/device/scripts/select-xcode.sh"
+
+      - name: Clone pinned upstream UniXNU (shallow)
+        run: |
+          set -euo pipefail
+          mkdir -p unixnu-deps
+          git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git unixnu-deps/UniXNU
+          git -C unixnu-deps/UniXNU checkout -q "$UNIXNU_COMMIT"
+
+      - name: Configure defconfig, fetch sources, IPSW, and assemble tree
+        id: prepare
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          UNIXNU_DIR="$PWD/unixnu-deps/UniXNU"
+          DEVICE_DIR="$PWD/device"
+          OUT_DIR="$PWD/out"
+          mkdir -p "$OUT_DIR"
+
+          if [ -n "${{ inputs.ipsw_url }}" ]; then
+            echo "::add-mask::${{ inputs.ipsw_url }}"
+            export UNIXNU_IPSW="${{ inputs.ipsw_url }}"
+          fi
+
+          cd "$UNIXNU_DIR"
+          ./unixnu defconfig "$DEFCONFIG" -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG"
+          ./unixnu status --json -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG" \
+            | tee "$RUNNER_TEMP/status-${TARGET_ID}.json"
+          ./unixnu fetch -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG"
+          ./unixnu ipsw info -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG"
+          ./unixnu ipsw fetch -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG"
+          ./unixnu tree -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG"
+
+          WORK_DIR="$(python3 -c "import json; d=json.load(open('$RUNNER_TEMP/status-${TARGET_ID}.json')); print(d.get('work') or d.get('output') or '')")"
+          if [ -z "$WORK_DIR" ]; then
+            WORK_DIR="$OUT_DIR/polaris/$OS_PROFILE/${DEFCONFIG%_defconfig}"
+          fi
+          echo "work_dir=$WORK_DIR" >> "$GITHUB_OUTPUT"
+          echo "WORK_DIR=$WORK_DIR"
+
+      - name: Build XNU kernel (includes prelink)
+        id: kernel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          UNIXNU_DIR="$PWD/unixnu-deps/UniXNU"
+          DEVICE_DIR="$PWD/device"
+          OUT_DIR="$PWD/out"
+          cd "$UNIXNU_DIR"
+          ./unixnu build kernel -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG" \
+            2>&1 | tee "$RUNNER_TEMP/kernel-${TARGET_ID}.log"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Stage kernel Mach-O, records and logs for artifact upload
+        id: stage
+        if: always()
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/artifacts-${TARGET_ID}"
+          mkdir -p "$STAGE/kernel" "$STAGE/logs"
+          WORK_DIR="${{ steps.prepare.outputs.work_dir || '' }}"
+
+          cp "$RUNNER_TEMP"/*"${TARGET_ID}".log "$STAGE/logs/" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/*"${TARGET_ID}".json "$STAGE/logs/" 2>/dev/null || true
+
+          if [ -n "$WORK_DIR" ]; then
+            if [ -f "$WORK_DIR/kernel/kernel.macho" ]; then
+              cp "$WORK_DIR/kernel/kernel.macho" "$STAGE/kernel/kernel.macho"
+              shasum -a 256 "$STAGE/kernel/kernel.macho" | tee "$STAGE/kernel/kernel.macho.sha256"
+            fi
+            for f in kernel.macho.json kernel.macho.failed.json; do
+              if [ -f "$WORK_DIR/kernel/$f" ]; then
+                cp "$WORK_DIR/kernel/$f" "$STAGE/kernel/$f"
+              fi
+            done
+            if [ -d "$WORK_DIR/logs" ]; then
+              cp "$WORK_DIR"/logs/*.log "$STAGE/logs/" 2>/dev/null || true
+            fi
+          fi
+          ls -laR "$STAGE"
+
+      - name: Upload kernel Mach-O and logs artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polaris-${{ env.TARGET_ID }}-build-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifacts-${{ env.TARGET_ID }}
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish step summary
+        if: always()
+        run: |
+          {
+            echo "## polaris kernel build: \`${TARGET_ID}\` (\`${DEFCONFIG}\`)"
+            echo
+            echo "| Step | Outcome |"
+            echo "| --- | --- |"
+            echo "| prepare | ${{ steps.prepare.outcome }} |"
+            echo "| kernel | ${{ steps.kernel.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

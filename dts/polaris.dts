@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// PLACEHOLDER. polaris (SDM845) device tree for UniXNU Format 2.
+// Real draft lives at 工作区/polaris-移植/M0-骨架/dts/polaris.dts; copy it in
+// during wiring (memory node still pending on-device verification, see S3 §4).
+/dts-v1/;
+/include/ "sdm845.dtsi"
+
+/ {
+	model = "Xiaomi MIX 2S";
+	compatible = "xiaomi,polaris", "qcom,sdm845";
+	/* TODO(M0→M1): bring in the M0 draft; memory node verified on-device. */
+};

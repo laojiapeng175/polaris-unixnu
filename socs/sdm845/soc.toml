@@ -1,0 +1,11 @@
+# Qualcomm SDM845 (Snapdragon 845) SoC profile for UniXNU Format 2.
+# Structure mirrors repos/pipa-macos27-7he/socs/sm8250/soc.toml; values per
+# S3-硬件事实/report.md. Placeholder: not yet validated on the unixnu driver.
+schema_version = 2
+
+[soc]
+name = "SDM845"
+description = "Qualcomm Snapdragon 845 (4x Cortex-A55 + 4x Cortex-A75, Adreno 630, 19.2 MHz counter)"
+
+[components]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink"]

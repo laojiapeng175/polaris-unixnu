@@ -1,0 +1,53 @@
+# Board description of Xiaomi MIX 2S (polaris, SDM845, Adreno 630), Format 2.
+# PLACEHOLDER for the CI skeleton: structure mirrors repos/pipa-macos27-7he/board.toml.
+# Status: will NOT build as-is. SDM845 driver archives, DTS, ADT and submodules
+# still have to be wired (see README.md "还差什么才能真的跑").
+#
+# OS profile for this round (R19 route C, first milestone):
+#   --os 17 : ipados-17.7.11-21H461 (arm64, xnu-10063.141.1, no SW-PAC)
+
+schema_version = 2
+
+[board]
+name = "polaris"
+soc = "SDM845"
+soc_source = "sdm845"
+os_profile = "ipados-17.7.11-21H461"
+description = "Xiaomi MIX 2S (polaris, SDM845, Adreno 630, 6 GB + 128 GB)"
+kit = "polaris"
+
+[package]
+unixnu = "../unixnu-deps/UniXNU"
+
+[package.defconfig]
+"ipados-17.7.11-21H461" = "polaris_ipados17_defconfig"
+
+[device_tree]
+source = "device:dts/polaris.dts"
+include_dirs = ["soc:dts"]
+
+# Components shared with the upstream arm64 baseline; SDM845-specific drivers
+# (UFS, GOP display, touch, Wi-Fi, BT, audio) are added here once their archives
+# exist. TODO(M1): UFS root; TODO(M3): GopFramebuffer + ShengHidInput.
+[components]
+include = [
+  "ArmDTPlatform",
+  "ArmCpu",
+  "SoftwareAES",
+  "XnuPrelink",
+  "DarwinBoot",
+  "RamBlock",
+]
+
+[kernel]
+defconfig = "polaris_ipados17_defconfig"
+config_fragments = ["arch:configs/common.config", "soc:configs/sdm845.config"]
+patch_series = [
+  "arch:patches/xnu/series",
+  "soc:patches/xnu/series",
+  "os:patches/xnu/series",
+  "device:patches/xnu/series",
+]
+# Archive builders come from the arch/arm64 profile by default. SDM845 driver
+# archives (UFS / display / touch / Wi-Fi ...) are appended here once written.
+# TODO(M1): build-polaris-ufs.py; TODO(M3): build-gop-legacy-display.py.
