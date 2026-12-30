@@ -89,9 +89,7 @@ archives = [
   "build-corecrypto-14.py",
   "build-corecrypto-14.py --namespace",
   "component:ArmDTPlatform",
-  "component:ArmCpu",
   "component:SoftwareAES",
-  "component:RamBlock",
   "build-software-aes-bindings.py",
   "build-libpthread-kernel.py",
   # TODO(M1): port 7HE device scripts that have no polaris equivalent yet:
