@@ -1,2 +1,7 @@
-# SDM845 SoC XNU patches, one per line in application order (empty for the arm64 17.7.11 baseline).
-# TODO(M1+): add SDM845 patches here when drivers need them.
+# SDM845 SoC XNU patches, one per line in application order.
+# Ported from 7HE socs/sm8250/patches/xnu (both are SoC-generic for 8-core Android arm64
+# bring-up; re-verify the MPIDR Affinity1 numbering on SDM845 at the next stage):
+# - native-smp-secondary.patch: MAX_CPUS=8 and Affinity1 MPIDR masking (8 cores 0x000..0x700)
+# - sheng-platform-power.patch: XNU_SHENG_PMGR hook in bsd_init.c (required by zzz-boot-progress.patch)
+native-smp-secondary.patch
+sheng-platform-power.patch
