@@ -11,7 +11,7 @@
 CONFIG_XNU_SOURCE_CORECRYPTO14=y
 CONFIG_XNU_SOURCE_PTHREAD=y
 CONFIG_XNU_ARM_DT_PLATFORM=y
-CONFIG_XNU_ARMCPU=y
+# CONFIG_XNU_ARMCPU=y
 CONFIG_XNU_NATIVE_AES=y
 CONFIG_XNU_TRUST_CACHE_RUNTIME=y
 CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
@@ -31,7 +31,7 @@ CONFIG_XNU_NATIVE_PAN=y
 # CONFIG_XNU_NATIVE_VIRTIO_BLOCK=y
 # CONFIG_XNU_NATIVE_VIRTIO_BLOCK_ARCHIVE="{tree}/build/virtio-mmio-block-verified/libVirtioMmioBlock.a"
 # Data seed: packed APFS scratch volume published as a RAM block device.
-CONFIG_XNU_NATIVE_RAM_BLOCK=y
+# CONFIG_XNU_NATIVE_RAM_BLOCK=y
 # Owner root chain ladder: audit/trust verified root, mount SystemOS cryptex, publish boot manifest,
 # mount scratch Data volume.
 # Baseline kernel build (L1): the whole owner-root ladder is off. build-xnu-4k-baseline.sh gates:
