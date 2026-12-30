@@ -16,7 +16,7 @@ CONFIG_XNU_NATIVE_AES=y
 CONFIG_XNU_TRUST_CACHE_RUNTIME=y
 CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
 CONFIG_XNU_DT_PANIC_REGION=y
-CONFIG_XNU_NATIVE_ARCH_TIMER=y
+CONFIG_XNU_NATIVE_ARCH_TIMER=n
 CONFIG_XNU_NATIVE_PAN=y
 # SHENG_PMGR links the original-PMGR bridge (scripts/build-platform-power.py, 7HE-only: it builds
 # kits/pipa/ShengPlatformPower.c); polaris has no such archive yet -> off for the baseline.
