@@ -43,7 +43,6 @@ include = [
   "DarwinBoot",
   "RamBlock",
   "GopFramebuffer",
-  "AppleKeyStoreState",
 ]
 
 # Device descriptor: boot device and partition map (实机核对 §1, §4). A-only layout:
@@ -94,7 +93,6 @@ archives = [
   "component:ArmDTPlatform",
   "component:ArmCpu",
   "component:SoftwareAES",
-  "component:AppleKeyStoreState",
   "component:RamBlock",
   "build-software-aes-bindings.py",
   "build-libpthread-kernel.py",

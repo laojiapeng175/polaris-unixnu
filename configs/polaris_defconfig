@@ -66,7 +66,10 @@ CONFIG_XNU_BUILD_ARCHIVES=y
 CONFIG_XNU_NATIVE_MOBILE_DISPLAY=n
 # GOP framebuffer path: NativeLegacyDisplay on the firmware frame buffer
 # (GOP FB 0x9D400000, 1080x2160, 32 bpp, S3 §6).
-CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
+# CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y  # L1 baseline: off — needs libNativeLegacyDisplay.late.a + build-report.json
+# (7HE device script), which is not in this repo; its probe symbols caused the bootstrap
+# link error "_native_legacy_display_probe / _late_probe undefined". Re-enable with display kit.
+CONFIG_XNU_NATIVE_LEGACY_DISPLAY=n
 # Adreno 630: no KMD/Metal yet. The 7HE Adreno650 archive does not apply; an SDM845 A630 driver
 # archive is a later milestone (S2 §B / S3 §8).
 # CONFIG_XNU_NATIVE_ADRENO=y
