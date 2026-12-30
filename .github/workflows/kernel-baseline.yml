@@ -130,7 +130,7 @@ jobs:
           DEVICE_DIR="$PWD/device"
           OUT_DIR="$PWD/out"
           cd "$UNIXNU_DIR"
-          ./unixnu build kernel -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG" \
+          ./unixnu build kernel -D "$DEVICE_DIR" --out "$OUT_DIR" --os "$OS_FLAG" --skip-prelink \
             2>&1 | tee "$RUNNER_TEMP/kernel-${TARGET_ID}.log"
           exit "${PIPESTATUS[0]}"
 
@@ -147,7 +147,14 @@ jobs:
           cp "$RUNNER_TEMP"/*"${TARGET_ID}".json "$STAGE/logs/" 2>/dev/null || true
 
           if [ -n "$WORK_DIR" ]; then
-            if [ -f "$WORK_DIR/kernel/kernel.macho" ]; then
+            if [ -f "$WORK_DIR/kernel/kernel.macho" ] || [ -f "$WORK_DIR/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped" ]; then
+            if [ ! -f "$WORK_DIR/kernel/kernel.macho" ]; then
+              NATIVE_K="$WORK_DIR/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped"
+              if [ -f "$NATIVE_K" ]; then
+                mkdir -p "$WORK_DIR/kernel"
+                cp "$NATIVE_K" "$WORK_DIR/kernel/kernel.macho"
+              fi
+            fi
               cp "$WORK_DIR/kernel/kernel.macho" "$STAGE/kernel/kernel.macho"
               shasum -a 256 "$STAGE/kernel/kernel.macho" | tee "$STAGE/kernel/kernel.macho.sha256"
             fi
